@@ -346,6 +346,15 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--akzent); f
   border: 1px solid var(--linie);
   margin: 4px 0 10px;
 }
+/* Anleitung: beide Bilder beschriftet, Textabschnitte */
+.bild-folge { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.bild-folge figure { margin: 0; }
+.bild-folge img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 10px; background: var(--linie); }
+.bild-folge figcaption { font-size: 0.8rem; color: var(--leise); margin-top: 4px; }
+.bild-folge figcaption b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--akzent); color: var(--akzent-text); font-size: 0.72rem; margin-right: 4px; }
+.absatz { margin: 4px 0 8px; line-height: 1.45; }
+.spueren { margin: 10px 0 0; font-size: 0.9rem; }
+.liste.fehler li::marker { content: "✗  "; color: var(--gefahr); }
 .bild-wechsel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .bild-wechsel img + img { animation: bildwechsel 2.4s steps(1) infinite; }
 @keyframes bildwechsel { 0% { opacity: 0; } 50% { opacity: 1; } }

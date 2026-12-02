@@ -4,8 +4,8 @@ importScripts("data.js"); // liefert UEBUNGEN und DEHNUNGEN für die Bilderliste
 
 const CACHE = "trainingsplaner-v1";
 const BILDER_CACHE = "trainingsplaner-bilder-v1";
-const DATEIEN = ["./", "index.html", "style.css", "data.js", "koerper.js", "app.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
-const BILDER = [...Object.keys(UEBUNGEN), ...Object.keys(DEHNUNGEN), ...Object.values(CARDIO).map((c) => c.bild)]
+const DATEIEN = ["./", "index.html", "style.css", "data.js", "koerper.js", "anleitungen.js", "app.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
+const BILDER = [...new Set(Object.entries(UEBUNGEN).map(([id, u]) => u.bild || id)), ...Object.keys(DEHNUNGEN), ...Object.values(CARDIO).map((c) => c.bild)]
   .flatMap((id) => [`bilder/${id}-0.jpg`, `bilder/${id}-1.jpg`]);
 
 self.addEventListener("install", (ev) => {

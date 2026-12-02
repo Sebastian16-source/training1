@@ -84,6 +84,18 @@ const MUSKELN_ROH = {
   "Triceps_Pushdown Cable_Rope_Overhead_Triceps_Extension Lying_Triceps_Press Standing_Dumbbell_Triceps_Extension Tricep_Dumbbell_Kickback Bench_Dips": "trizeps 1",
   "Dips_-_Triceps_Version": "trizeps 1, brust .5",
   "Plank Side_Bridge Dead_Bug Cable_Crunch Ab_Crunch_Machine Hanging_Leg_Raise Pallof_Press Standing_Cable_Wood_Chop Reverse_Crunch": "bauch 1",
+  "Split_Squat_with_Dumbbells Smith_Single-Leg_Split_Squat": "beine_vorne 1, gesaess .5",
+  "Smith_Machine_Hip_Thrust": "gesaess 1, beinrueckseite .5",
+  "Natural_Glute_Ham_Raise": "beinrueckseite 1",
+  "Incline_Dumbbell_Flyes Flat_Bench_Cable_Flyes": "brust 1",
+  "Seated_One-arm_Cable_Pulley_Rows": "ruecken 1, bizeps .5, schulter_hinten .5",
+  "Underhand_Cable_Pulldowns": "ruecken 1, bizeps .5",
+  "One-Arm_Incline_Lateral_Raise": "schulter_seite 1",
+  "Dumbbell_Lying_Rear_Lateral_Raise": "schulter_hinten 1",
+  "Cable_Rope_Rear-Delt_Rows": "schulter_hinten 1, ruecken .5",
+  "Concentration_Curls": "bizeps 1",
+  "Lying_Dumbbell_Tricep_Extension Triceps_Pushdown_-_Rope_Attachment": "trizeps 1",
+  "Dumbbell_Seated_One-Leg_Calf_Raise": "waden 1",
 };
 const MUSKELN = {};
 for (const [ids, text] of Object.entries(MUSKELN_ROH)) {
@@ -628,6 +640,84 @@ const UEBUNGEN = {
     tipps: ["Hände hinter dir auf Bank oder stabilem Stuhl.", "Absenken, bis die Ellbogen etwa 90° gebeugt sind.", "Ellbogen zeigen nach hinten. Schwerer: Beine strecken."],
   },
 
+  // ---------- Ergänzt für Multipresse, Kurzhanteln, Hantelbank, Latzug und Kabelzug ----------
+  Split_Squat_with_Dumbbells: {
+    name: "Bulgarian Split Squat (Kurzhanteln)", geraete: ["kh", "bank"], level: 1, art: "verbund", einheit: "kg", schritt: 2, jeSeite: true,
+    muskeln: "Vorderer Oberschenkel, Gesäß", belastet: ["knie"],
+    tipps: ["Hinteren Fuß mit dem Spann auf die Bank legen, der vordere Fuß steht etwa einen großen Schritt davor.", "Senkrecht nach unten absenken, bis das hintere Knie fast den Boden berührt.", "Über die ganze vordere Fußsohle hochdrücken – das hintere Bein hilft nur beim Gleichgewicht."],
+  },
+  "Smith_Single-Leg_Split_Squat": {
+    name: "Bulgarian Split Squat (Multipresse)", geraete: ["smith", "bank"], level: 1, art: "verbund", einheit: "kg", schritt: 2.5, jeSeite: true,
+    muskeln: "Vorderer Oberschenkel, Gesäß", belastet: ["knie"],
+    tipps: ["Bank 60–90 cm hinter die Stange stellen, Stange auf dem oberen Rücken.", "Hinteren Fuß mit dem Spann auf die Bank, der vordere Fuß steht leicht vor der Stange.", "Senkrecht absenken, bis der vordere Oberschenkel etwa waagerecht ist, dann hochdrücken. Die Führung übernimmt das Gleichgewicht."],
+  },
+  Smith_Machine_Hip_Thrust: {
+    name: "Hip Thrust an der Multipresse", geraete: ["smith", "bank"], level: 1, art: "verbund", einheit: "kg", schritt: 2.5,
+    bild: "Barbell_Hip_Thrust", bildHinweis: "Die Bilder zeigen die Langhantel – an der Multipresse läuft die Bewegung genauso.",
+    muskeln: "Gesäß, Beinrückseite",
+    tipps: ["Bank quer hinter die Multipresse, Schulterblätter an die Bankkante.", "Stange mit Polster (Handtuch oder Matte) über die Hüfte, Füße so stellen, dass die Schienbeine oben senkrecht sind.", "Hüfte hochdrücken, oben 1 Sek. das Gesäß fest anspannen, Kinn zur Brust, kontrolliert ablassen."],
+  },
+  Natural_Glute_Ham_Raise: {
+    name: "Nordic Curl (am Latzug)", geraete: ["latzug"], level: 2, art: "isolation", einheit: "wdh", bereich: [3, 8],
+    muskeln: "Beinrückseite (Beugen im Knie)", belastet: ["knie"],
+    tipps: ["Mit dem Rücken zum Latzug auf den Sitz knien, Fersen unter das Knie-Polster klemmen, Matte oder Handtuch unter die Knie.", "Körper von den Knien bis zum Kopf gestreckt, Po fest – so langsam wie möglich nach vorne absenken.", "Kannst du es nicht mehr halten, mit den Händen abfangen und dich hochdrücken. Anfangs zählt nur das langsame Absenken."],
+  },
+  Incline_Dumbbell_Flyes: {
+    name: "Schrägbank-Fliegende (Kurzhanteln)", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2,
+    muskeln: "Obere Brust (in Dehnung)",
+    tipps: ["Bank auf etwa 30°, Hanteln über der Brust, Handflächen zueinander, Ellbogen leicht gebeugt.", "Im weiten Bogen seitlich absenken, bis die Brust deutlich dehnt – der Ellbogenwinkel bleibt gleich.", "Im gleichen Bogen zurück, oben nicht ganz zusammenführen, damit die Spannung bleibt."],
+  },
+  Flat_Bench_Cable_Flyes: {
+    name: "Fliegende am Kabel (Flachbank)", geraete: ["kabel", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2.5,
+    muskeln: "Brust",
+    tipps: ["Flachbank zwischen die beiden unteren Kabel, die Brust liegt auf Höhe der Rollen.", "Griffe nehmen, Arme leicht gebeugt seitlich öffnen, bis die Brust dehnt.", "Im Bogen über der Brust zusammenführen – das Kabel hält auch oben die Spannung."],
+  },
+  "Seated_One-arm_Cable_Pulley_Rows": {
+    name: "Einarmiges Rudern am Kabel sitzend", geraete: [["latzug", "kabel"]], level: 1, art: "verbund", einheit: "kg", schritt: 2.5, jeSeite: true,
+    muskeln: "Rücken, Bizeps",
+    tipps: ["Einzelgriff am unteren Kabel, aufrecht sitzen, Knie leicht gebeugt.", "Arm vorne ganz lang werden lassen, bis der Rücken dehnt, dann den Ellbogen nah am Körper zur Hüfte ziehen.", "Oberkörper bleibt ruhig und dreht nicht mit, langsam zurück."],
+  },
+  Underhand_Cable_Pulldowns: {
+    name: "Latziehen im Untergriff", geraete: ["latzug"], level: 1, art: "verbund", einheit: "kg", schritt: 2.5,
+    muskeln: "Breiter Rücken, Bizeps",
+    tipps: ["Untergriff etwas enger als schulterbreit, Knie unter dem Polster.", "Stange zur oberen Brust ziehen, Ellbogen nah am Körper nach unten führen.", "Oben die Arme ganz strecken, bis der Rücken dehnt."],
+  },
+  "One-Arm_Incline_Lateral_Raise": {
+    name: "Seitheben auf der Schrägbank (einarmig)", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2, jeSeite: true,
+    muskeln: "Seitliche Schulter (in Dehnung)",
+    tipps: ["Bank auf etwa 45°, seitlich mit der Schulter an die Lehne legen, Hantel in der oberen Hand vor dem Körper.", "Arm leicht gebeugt seitlich nach oben heben, bis etwa senkrecht über der Schulter.", "Langsam ablassen – unten ist der Muskel gedehnt, dort arbeitet er besonders."],
+  },
+  Dumbbell_Lying_Rear_Lateral_Raise: {
+    name: "Reverse Flys in Bauchlage (Schrägbank)", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2,
+    muskeln: "Hintere Schulter",
+    tipps: ["Bank leicht schräg stellen, mit der Brust auflegen, Hanteln hängen nach unten.", "Arme leicht gebeugt seitlich anheben, bis die Ellbogen auf Schulterhöhe sind.", "Die Brust bleibt auf der Bank – so geht kein Schwung, langsam ablassen."],
+  },
+  "Cable_Rope_Rear-Delt_Rows": {
+    name: "Seilrudern zum Gesicht (sitzend)", geraete: [["latzug", "kabel"]], level: 1, art: "isolation", einheit: "kg", schritt: 2.5,
+    muskeln: "Hintere Schulter, oberer Rücken",
+    tipps: ["Seil am unteren Kabel bzw. am Rudergerät, Obergriff, Ellbogen zeigen nach außen.", "Seil zum Hals ziehen, die Ellbogen bleiben auf Schulterhöhe und gehen weit nach hinten.", "Kurz halten, langsam nach vorne strecken."],
+  },
+  Concentration_Curls: {
+    name: "Konzentrationscurls", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2, jeSeite: true,
+    muskeln: "Bizeps",
+    tipps: ["Auf das Bankende setzen, Oberarm innen am Oberschenkel abstützen, Arm hängt gestreckt.", "Hantel zur Schulter beugen, der Oberarm bewegt sich nicht.", "Oben kurz anspannen, ganz langsam ablassen bis fast gestreckt."],
+  },
+  Lying_Dumbbell_Tricep_Extension: {
+    name: "French Press (Kurzhanteln)", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2,
+    muskeln: "Trizeps",
+    tipps: ["Rückenlage auf der Flachbank, Hanteln mit gestreckten Armen über der Brust, Handflächen zueinander.", "Nur die Ellbogen beugen und die Hanteln neben den Kopf senken – Oberarme bleiben ruhig.", "Mit dem Trizeps wieder strecken. Lässt du die Oberarme leicht nach hinten kippen, dehnt der Trizeps stärker."],
+  },
+  "Triceps_Pushdown_-_Rope_Attachment": {
+    name: "Trizepsdrücken am Kabel (Seil)", geraete: [["kabel", "latzug"]], level: 1, art: "isolation", einheit: "kg", schritt: 2.5,
+    muskeln: "Trizeps",
+    tipps: ["Seil am oberen Kabel, Ellbogen fest an der Seite.", "Seil nach unten drücken und unten die Enden nach außen ziehen.", "Langsam bis etwa 90° zurück, die Ellbogen bleiben stehen."],
+  },
+  "Dumbbell_Seated_One-Leg_Calf_Raise": {
+    name: "Wadenheben sitzend (Kurzhantel)", geraete: ["kh", "bank"], level: 1, art: "isolation", einheit: "kg", schritt: 2, jeSeite: true,
+    muskeln: "Waden (tiefer Wadenmuskel)",
+    tipps: ["Auf die Bank setzen, Fußballen auf eine Hantelscheibe oder Stufe, Hantel auf den Oberschenkel knapp über dem Knie.", "Ferse tief absenken, dann so hoch wie möglich auf den Ballen drücken.", "Oben 1 Sek. halten, langsam zurück. Sitzend trainierst du vor allem den tiefen Wadenmuskel."],
+  },
+
   // ---------- Rumpf ----------
   Plank: {
     name: "Unterarmstütz (Plank)", geraete: [], level: 1, art: "isolation", einheit: "sek",
@@ -680,22 +770,22 @@ const UEBUNGEN = {
 // für die du die Geräte hast; Variante 1, 2 … nimmt die zweite, dritte … (für Abwechslung zwischen den Einheiten).
 const MUSTER = {
   kniebeuge: { name: "Kniebeuge", ids: ["Barbell_Squat", "Leg_Press", "Smith_Machine_Squat", "Hack_Squat", "Goblet_Squat", "Dumbbell_Squat", "Front_Barbell_Squat", "Bodyweight_Squat"] },
-  einbeinig: { name: "Einbeinig", ids: ["Dumbbell_Lunges", "Dumbbell_Step_Ups", "Dumbbell_Rear_Lunge", "Bodyweight_Walking_Lunge"] },
-  huefte: { name: "Hüfte & Beinrückseite", ids: ["Romanian_Deadlift", "Barbell_Deadlift", "Barbell_Hip_Thrust", "Smith_Machine_Stiff-Legged_Deadlift", "Stiff-Legged_Dumbbell_Deadlift", "Pull_Through", "Hyperextensions_Back_Extensions", "Single_Leg_Glute_Bridge", "Butt_Lift_Bridge", "Superman"] },
-  beinbeuger: { name: "Beinbeuger", ids: ["Lying_Leg_Curls", "Seated_Leg_Curl"] },
+  einbeinig: { name: "Einbeinig", ids: ["Dumbbell_Lunges", "Split_Squat_with_Dumbbells", "Dumbbell_Step_Ups", "Smith_Single-Leg_Split_Squat", "Dumbbell_Rear_Lunge", "Bodyweight_Walking_Lunge"] },
+  huefte: { name: "Hüfte & Beinrückseite", ids: ["Romanian_Deadlift", "Barbell_Deadlift", "Barbell_Hip_Thrust", "Smith_Machine_Stiff-Legged_Deadlift", "Stiff-Legged_Dumbbell_Deadlift", "Smith_Machine_Hip_Thrust", "Pull_Through", "Hyperextensions_Back_Extensions", "Single_Leg_Glute_Bridge", "Butt_Lift_Bridge", "Superman"] },
+  beinbeuger: { name: "Beinbeuger", ids: ["Lying_Leg_Curls", "Seated_Leg_Curl", "Natural_Glute_Ham_Raise"] },
   beinstrecker: { name: "Beinstrecker", ids: ["Leg_Extensions"] },
-  waden: { name: "Waden", ids: ["Standing_Calf_Raises", "Seated_Calf_Raise", "Calf_Press_On_The_Leg_Press_Machine", "Smith_Machine_Calf_Raise", "Standing_Dumbbell_Calf_Raise"] },
+  waden: { name: "Waden", ids: ["Standing_Calf_Raises", "Seated_Calf_Raise", "Calf_Press_On_The_Leg_Press_Machine", "Smith_Machine_Calf_Raise", "Standing_Dumbbell_Calf_Raise", "Dumbbell_Seated_One-Leg_Calf_Raise"] },
   druecken_h: { name: "Brust drücken", ids: ["Barbell_Bench_Press_-_Medium_Grip", "Smith_Machine_Bench_Press", "Dumbbell_Bench_Press", "Leverage_Chest_Press", "Standing_Cable_Chest_Press", "Dumbbell_Floor_Press", "Pushups"] },
   druecken_schraeg: { name: "Schräg drücken", ids: ["Incline_Dumbbell_Press", "Barbell_Incline_Bench_Press_-_Medium_Grip", "Smith_Machine_Incline_Bench_Press", "Leverage_Incline_Chest_Press", "Decline_Push-Up"] },
   druecken_v: { name: "Schulter drücken", ids: ["Seated_Dumbbell_Press", "Standing_Military_Press", "Smith_Machine_Overhead_Shoulder_Press", "Machine_Shoulder_Military_Press", "Dumbbell_Shoulder_Press", "Arnold_Dumbbell_Press", "Handstand_Push-Ups"] },
-  seitheben: { name: "Seitliche Schulter", ids: ["Side_Lateral_Raise", "Standing_Low-Pulley_Deltoid_Raise", "Seated_Side_Lateral_Raise"] },
-  hintere_schulter: { name: "Hintere Schulter", ids: ["Face_Pull", "Reverse_Machine_Flyes", "Cable_Rear_Delt_Fly", "Reverse_Flyes"] },
-  brust_iso: { name: "Brust isoliert", ids: ["Butterfly", "Cable_Crossover", "Incline_Cable_Flye", "Low_Cable_Crossover", "Dumbbell_Flyes"] },
-  ziehen_v: { name: "Ziehen von oben", ids: ["Wide-Grip_Lat_Pulldown", "Pullups", "Close-Grip_Front_Lat_Pulldown", "One_Arm_Lat_Pulldown", "Chin-Up", "Straight-Arm_Pulldown", "Bent-Arm_Dumbbell_Pullover"] },
-  ziehen_h: { name: "Rudern", ids: ["Seated_Cable_Rows", "Bent_Over_Barbell_Row", "One-Arm_Dumbbell_Row", "Smith_Machine_Bent_Over_Row", "Leverage_Iso_Row", "Dumbbell_Incline_Row", "Bent_Over_Two-Dumbbell_Row", "Inverted_Row"] },
-  bizeps: { name: "Bizeps", ids: ["Barbell_Curl", "Incline_Dumbbell_Curl", "Dumbbell_Bicep_Curl", "Hammer_Curls", "Standing_Biceps_Cable_Curl", "Cable_Hammer_Curls_-_Rope_Attachment", "Preacher_Curl", "Chin-Up"] },
+  seitheben: { name: "Seitliche Schulter", ids: ["Side_Lateral_Raise", "Standing_Low-Pulley_Deltoid_Raise", "One-Arm_Incline_Lateral_Raise", "Seated_Side_Lateral_Raise"] },
+  hintere_schulter: { name: "Hintere Schulter", ids: ["Face_Pull", "Reverse_Machine_Flyes", "Cable_Rear_Delt_Fly", "Dumbbell_Lying_Rear_Lateral_Raise", "Cable_Rope_Rear-Delt_Rows", "Reverse_Flyes"] },
+  brust_iso: { name: "Brust isoliert", ids: ["Butterfly", "Cable_Crossover", "Incline_Cable_Flye", "Incline_Dumbbell_Flyes", "Low_Cable_Crossover", "Flat_Bench_Cable_Flyes", "Dumbbell_Flyes"] },
+  ziehen_v: { name: "Ziehen von oben", ids: ["Wide-Grip_Lat_Pulldown", "Pullups", "Close-Grip_Front_Lat_Pulldown", "Underhand_Cable_Pulldowns", "One_Arm_Lat_Pulldown", "Chin-Up", "Straight-Arm_Pulldown", "Bent-Arm_Dumbbell_Pullover"] },
+  ziehen_h: { name: "Rudern", ids: ["Seated_Cable_Rows", "Bent_Over_Barbell_Row", "One-Arm_Dumbbell_Row", "Smith_Machine_Bent_Over_Row", "Seated_One-arm_Cable_Pulley_Rows", "Leverage_Iso_Row", "Dumbbell_Incline_Row", "Bent_Over_Two-Dumbbell_Row", "Inverted_Row"] },
+  bizeps: { name: "Bizeps", ids: ["Barbell_Curl", "Incline_Dumbbell_Curl", "Dumbbell_Bicep_Curl", "Hammer_Curls", "Concentration_Curls", "Standing_Biceps_Cable_Curl", "Cable_Hammer_Curls_-_Rope_Attachment", "Preacher_Curl", "Chin-Up"] },
   // Über Kopf zuerst: In gedehnter Position wuchs der Trizeps 1,4-mal so stark (Maeo 2021)
-  trizeps: { name: "Trizeps", ids: ["Cable_Rope_Overhead_Triceps_Extension", "Triceps_Pushdown", "Smith_Machine_Close-Grip_Bench_Press", "Lying_Triceps_Press", "Standing_Dumbbell_Triceps_Extension", "Tricep_Dumbbell_Kickback", "Dips_-_Triceps_Version", "Bench_Dips"] },
+  trizeps: { name: "Trizeps", ids: ["Cable_Rope_Overhead_Triceps_Extension", "Triceps_Pushdown", "Triceps_Pushdown_-_Rope_Attachment", "Smith_Machine_Close-Grip_Bench_Press", "Lying_Triceps_Press", "Lying_Dumbbell_Tricep_Extension", "Standing_Dumbbell_Triceps_Extension", "Tricep_Dumbbell_Kickback", "Dips_-_Triceps_Version", "Bench_Dips"] },
   core: { name: "Rumpf", ids: ["Plank", "Ab_Crunch_Machine", "Cable_Crunch", "Hanging_Leg_Raise", "Dead_Bug", "Pallof_Press", "Standing_Cable_Wood_Chop", "Side_Bridge", "Reverse_Crunch", "Superman"] },
 };
 
@@ -798,6 +888,8 @@ const STANDARD_EINSTELLUNGEN = {
   pause: { verbund: 75, isolation: 45 },
   vorwarnung: true, // Signal 20 Sek. vor Pausenende
   lautstaerke: "laut", // Signale: leise, mittel, laut
+  pauseAdaptiv: true, // Pausen an die gemessenen Pausen und den Wiederholungsabfall anpassen
+  stumm: false, // Töne auch bei Stumm-Schalter (Audio-Session "playback")
   pauseEigen: false, // true, sobald du die Pausen selbst einstellst – dann bleiben sie
   wechsel: 5, // Sekunden zwischen Mobility-Übungen
   // Vorhandene Kurzhanteln (kg je Hantel): Beim Steigern schlägt die App die nächste davon vor

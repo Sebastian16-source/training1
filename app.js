@@ -51,11 +51,19 @@ const fmtMin = (ms) => `${Math.max(1, Math.round(ms / 60000))} Min.`;
 // ================= Übungen =================
 
 const uebung = (id) => UEBUNGEN[id] || DEHNUNGEN[id] || { name: id, tipps: [], geraete: [], art: "isolation", einheit: "wdh", level: 1 };
-const bild = (id, n = 0) => `bilder/${id}-${n}.jpg`;
+const bild = (id, n = 0) => `bilder/${UEBUNGEN[id]?.bild || id}-${n}.jpg`;
 const bildKlein = (id, klasse = "mini") => `<img class="${klasse}" src="${bild(id)}" alt="" loading="lazy">`;
 // Die zwei Bilder (Start- und Endposition) wechseln sich ab – wirkt wie eine kleine Animation
 const bildWechsel = (id) =>
   `<div class="bild-wechsel"><img src="${bild(id, 0)}" alt=""><img src="${bild(id, 1)}" alt="" aria-hidden="true"></div>`;
+// Beide Bilder beschriftet nebeneinander – zum genauen Hinsehen auf Start- und Endposition
+const bildFolge = (id) => `<div class="bild-folge">
+    <figure><img src="${bild(id, 0)}" alt="Ausgangsposition" loading="lazy"><figcaption><b>1</b> Ausgangsposition</figcaption></figure>
+    <figure><img src="${bild(id, 1)}" alt="Endposition" loading="lazy"><figcaption><b>2</b> Endposition</figcaption></figure>
+  </div>`;
+const ANLEITUNG_ALLGEMEIN_SICHER = typeof ANLEITUNG_ALLGEMEIN !== "undefined" ? ANLEITUNG_ALLGEMEIN
+  : { atmung: { kg: "", wdh: "", sek: "" }, tempo: { kg: "", wdh: "", sek: "" }, gewicht: "" };
+const anleitung = (id) => (typeof ANLEITUNG !== "undefined" && ANLEITUNG[id]) || null;
 const jeHantel = (id) => { const u = uebung(id); return u.einheit === "kg" && u.geraete.includes("kh"); };
 
 // Eintrag in geraete: "kh" = nötig, ["latzug", "kabel"] = eins davon reicht
@@ -337,11 +345,86 @@ const muskelKurz = (id) => {
 // Wiederholungsbereich: bei Gewichtsübungen nach Ziel, sonst Grundbereich + bisherige Steigerung
 function bereich(id) {
   const u = uebung(id), plus = state.stand[id]?.plus || 0;
+  if (u.bereich) return u.bereich.map((x) => x + plus);
   if (u.einheit === "sek") return [BEREICH_SEK[0] + plus, BEREICH_SEK[1] + plus];
   if (u.einheit === "wdh") return BEREICH_KOERPER[u.art].map((x) => x + plus);
   return ZIELE[state.profil?.ziel || "muskel"][u.art];
 }
-const pauseFuer = (id) => state.einstellungen.pause[uebung(id).art] || 90;
+// ================= Angepasste Pausen =================
+// Empfohlene Pausen je Ziel und Übungsart (Sek.): kürzer leidet die Leistung in den Folgesätzen spürbar,
+// länger bringt kaum noch mehr (Schoenfeld 2016, Singer 2024).
+const PAUSEN_BEREICH = {
+  kraft: { verbund: [120, 240], isolation: [75, 150] },
+  muskel: { verbund: [75, 150], isolation: [45, 105] },
+  fit: { verbund: [45, 105], isolation: [30, 75] },
+};
+const pausenBereich = (id) => PAUSEN_BEREICH[state.profil?.ziel || "muskel"][uebung(id).art];
+// Ungefähre Dauer eines Satzes (Sek.): ~3,5 Sek. je Wiederholung, je Seite doppelt, plus Ansetzen
+const satzArbeit = (id, s) => {
+  const u = uebung(id);
+  return (u.einheit === "sek" ? s.wdh : s.wdh * 3.5) * (u.jeSeite ? 2 : 1) + 5;
+};
+// Tatsächliche Pausen: Abstand zwischen zwei abgehakten Sätzen minus Satzdauer – neueste zuerst,
+// inklusive des laufenden Trainings. Ausreißer (Satz nachträglich abgehakt, langes Gespräch) fallen raus.
+function gemessenePausen(passt, max = 12) {
+  const werte = [];
+  const trainings = [state.aktiv ? { uebungen: state.aktiv.uebungen.map((u) => ({ id: u.id, saetze: u.saetze.filter((x) => x.fertig) })) } : null,
+    ...[...state.verlauf].reverse().filter((t) => t.typ === "kraft")].filter(Boolean);
+  for (const t of trainings) {
+    for (const u of t.uebungen) {
+      if (!passt(u.id)) continue;
+      for (let j = 1; j < u.saetze.length; j++) {
+        const vorher = u.saetze[j - 1], satz = u.saetze[j];
+        if (!vorher.t || !satz.t) continue;
+        const p = (satz.t - vorher.t) / 1000 - satzArbeit(u.id, satz);
+        if (p >= 15 && p <= 480) werte.push(p);
+      }
+    }
+    if (werte.length >= max) break;
+  }
+  return werte.slice(0, max);
+}
+const median = (l) => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// Wiederholungsabfall beim letzten Mal mit gleichem Gewicht: Ø weniger Wdh. je Folgesatz
+function wdhAbfall(id) {
+  const l = letzteAusfuehrung(id);
+  if (!l || l.saetze.length < 2) return null;
+  const gleich = l.saetze.filter((s) => s.kg === l.saetze[0].kg);
+  if (gleich.length < 2) return null;
+  return { je: (gleich[0].wdh - gleich.at(-1).wdh) / (gleich.length - 1), von: gleich[0].wdh, bis: gleich.at(-1).wdh };
+}
+// Pause für eine Übung: deine übliche Pause (Median der letzten Messungen) – erst je Übung, sonst je
+// Übungsart, sonst die Einstellung. Brechen die Wiederholungen stark ein: +15 Sek., bleiben sie stabil: −10 Sek.
+// Immer innerhalb des empfohlenen Bereichs.
+function pausePlan(id) {
+  const u = uebung(id), basis = state.einstellungen.pause[u.art] || 90;
+  const bereich = pausenBereich(id);
+  if (state.einstellungen.pauseAdaptiv === false) return { sek: basis, quelle: "fest", bereich };
+  let werte = gemessenePausen((x) => x === id), quelle = "uebung";
+  if (werte.length < 3) { werte = gemessenePausen((x) => UEBUNGEN[x] && uebung(x).art === u.art, 20); quelle = "art"; }
+  const ueblich = werte.length >= (quelle === "art" ? 5 : 3) ? median(werte) : null;
+  const abfall = u.einheit === "sek" ? null : wdhAbfall(id);
+  let sek = ueblich ?? basis;
+  if (abfall && abfall.je >= 2.5) sek += 15;
+  else if (abfall && abfall.je <= 0.5 && ueblich != null) sek -= 10;
+  sek = Math.round(clamp(sek, ...bereich) / 5) * 5;
+  return { sek, quelle: ueblich != null ? quelle : "standard", ueblich, bereich, abfall };
+}
+const pauseFuer = (id) => pausePlan(id).sek;
+const minSek = (s) => fmtDauer(Math.round(s) * 1000);
+// Kurze Erklärung für die Übungskarte im Training, dazu ein Hinweis, wenn du deutlich anders pausierst als empfohlen
+function pauseErklaerung(id) {
+  const p = pausePlan(id), [lo, hi] = p.bereich;
+  const grund = p.quelle === "fest" ? "fest eingestellt"
+    : p.quelle === "uebung" ? `angepasst – du pausierst hier meist ${minSek(p.ueblich)}`
+    : p.quelle === "art" ? `angepasst an deine übliche Pause (${minSek(p.ueblich)})`
+    : "Standard – passt sich an, sobald genug Daten da sind";
+  let hinweis = "";
+  if (p.ueblich != null && p.ueblich > hi + 20) hinweis = `Du pausierst hier meist ${minSek(p.ueblich)}. Empfohlen sind ${minSek(lo)}–${minSek(hi)} – länger bringt kaum mehr Muskelaufbau, kostet aber Zeit.`;
+  else if (p.ueblich != null && p.ueblich < lo - 10) hinweis = `Du pausierst hier meist nur ${minSek(p.ueblich)}. Empfohlen sind ${minSek(lo)}–${minSek(hi)} – zu kurze Pausen kosten Wiederholungen in den Folgesätzen.`;
+  if (p.abfall?.je >= 2.5 && p.quelle !== "fest") hinweis += `${hinweis ? " " : ""}Letztes Mal fielen deine Wiederholungen stark ab (${p.abfall.von} → ${p.abfall.bis}) – deshalb etwas mehr Pause.`;
+  return { text: `Pause ${minSek(p.sek)} · ${grund}`, hinweis };
+}
 
 function zielText(id, saetze) {
   const u = uebung(id), [a, b] = bereich(id);
@@ -597,7 +680,7 @@ function auswerten(u) {
 function trainingBeenden() {
   const a = state.aktiv;
   const uebungen = a.uebungen
-    .map((u) => ({ id: u.id, saetze: u.saetze.filter((s) => s.fertig && s.wdh > 0).map(({ kg, wdh }) => ({ kg, wdh })) }))
+    .map((u) => ({ id: u.id, saetze: u.saetze.filter((s) => s.fertig && s.wdh > 0).map(({ kg, wdh, t }) => (t ? { kg, wdh, t } : { kg, wdh })) }))
     .filter((u) => u.saetze.length);
   const cardio = (a.cardio || []).filter((c) => c.fertig && c.geraet && c.minuten > 0);
   if (!uebungen.length && !cardio.length) { toast("Noch kein Satz abgehakt"); return; }
@@ -643,21 +726,34 @@ function pauseStarten(sek) {
 
 // ================= Ton, Vibration, Bildschirm an =================
 
-let audio = null;
+// Damit die Töne auch über (Bluetooth-)Kopfhörer zuverlässig ankommen:
+// 1. Pausen-Töne werden im Audio-Takt vorausgeplant – unabhängig von gedrosselten Timern.
+// 2. Während der Pause läuft ein unhörbares Signal (50 Hz, sehr leise). Sonst schalten Bluetooth-Kopfhörer
+//    bei Stille ab und verschlucken den Anfang des nächsten Tons – bei kurzen Tönen also alles.
+// 3. Nach Unterbrechungen (Anruf, Sperre, Kopfhörer gewechselt) wird der Audio-Kontext neu gestartet.
+let audio = null, wachTon = null;
+function audioSessionSetzen() {
+  // "playback" spielt auch bei Stumm-Schalter, kann aber Musik aus anderen Apps unterbrechen
+  try { if (navigator.audioSession) navigator.audioSession.type = state.einstellungen.stumm ? "playback" : "auto"; } catch { /* nicht unterstützt */ }
+}
 function audioBereit() {
   try {
-    audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === "suspended") audio.resume();
+    audioSessionSetzen();
+    if (!audio || audio.state === "closed") audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== "running") audio.resume().catch(() => {});
   } catch { audio = null; }
 }
+const audioLaeuft = () => !!audio && audio.state === "running";
+
 // Spitzenpegel je Lautstärke-Stufe (1 = voll, ohne Übersteuern)
 const LAUTSTAERKE = { leise: 0.35, mittel: 0.65, laut: 1 };
-function piep(freq = 880, dauer = 0.15, verzoegerung = 0) {
-  if (!state.einstellungen.ton || !audio) return;
+// Spielt einen Ton in "inSek" Sekunden. Gibt die Klangquellen samt Startzeit zurück (zum Abbrechen).
+function piep(freq = 880, dauer = 0.15, inSek = 0) {
+  if (!state.einstellungen.ton || !audio) return [];
   try {
-    const t = audio.currentTime + verzoegerung;
+    const t = audio.currentTime + inSek;
     const spitze = LAUTSTAERKE[state.einstellungen.lautstaerke] ?? 1;
-    // Hüllkurve: schnell an, 60 % der Dauer voll halten, dann ausklingen – hält länger laut als ein reines Abklingen
+    // Hüllkurve: schnell an, 60 % der Dauer voll halten, dann ausklingen
     const g = audio.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(spitze, t + 0.01);
@@ -665,7 +761,7 @@ function piep(freq = 880, dauer = 0.15, verzoegerung = 0) {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
     g.connect(audio.destination);
     // Grundton + Oktave: klingt bei gleichem Pegel lauter und durchdringender als ein reiner Sinus
-    for (const [f, anteil] of [[freq, 0.75], [freq * 2, 0.25]]) {
+    return [[freq, 0.75], [freq * 2, 0.25]].map(([f, anteil]) => {
       const o = audio.createOscillator(), m = audio.createGain();
       o.type = "sine";
       o.frequency.value = f;
@@ -673,24 +769,77 @@ function piep(freq = 880, dauer = 0.15, verzoegerung = 0) {
       o.connect(m).connect(g);
       o.start(t);
       o.stop(t + dauer + 0.05);
-    }
-  } catch { /* kein Ton möglich */ }
+      return { quelle: o, start: t };
+    });
+  } catch { return []; }
 }
 // Vibrieren erlauben Browser erst nach einer Berührung (iPhones vibrieren über den Browser gar nicht)
 const vibrieren = (muster) => { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(muster); };
-// tick: Countdown 3-2-1 (tief, deutlich) · ende: hoher „Los“-Ton · vorwarnung: zwei aufsteigende Töne
-function signal(art) {
-  if (art === "tick") { piep(587, 0.2); vibrieren(60); return; }
-  if (art === "start") { piep(990, 0.35); vibrieren(200); return; }
-  if (art === "vorwarnung") { piep(659, 0.22); piep(880, 0.32, 0.26); vibrieren([120, 80, 120]); return; }
-  piep(1175, 0.6);
-  vibrieren([200, 100, 200]);
+
+// tick: Countdown 3-2-1 (tief) · ende: hoher „Los“-Ton · vorwarnung: zwei aufsteigende Töne
+const TOENE = { tick: [[587, 0.2, 0]], start: [[990, 0.35, 0]], vorwarnung: [[659, 0.22, 0], [880, 0.32, 0.26]], ende: [[1175, 0.6, 0]] };
+const VIBRATION = { tick: 60, start: 200, vorwarnung: [120, 80, 120], ende: [200, 100, 200] };
+function signal(art, inSek = 0) {
+  const quellen = (TOENE[art] || TOENE.ende).flatMap(([f, d, v]) => piep(f, d, inSek + v));
+  if (!inSek) vibrieren(VIBRATION[art] || VIBRATION.ende);
+  return quellen;
 }
-// Alle Pausen-Töne nacheinander zum Ausprobieren: Vorwarnung, 3-2-1, Los
+
+// Unhörbares Wach-Signal an/aus (siehe oben)
+function wachTonSetzen(an) {
+  if (wachTon && wachTon.context !== audio) wachTon = null; // Audio-Kontext wurde neu erstellt
+  if (an && !wachTon && audioLaeuft() && state.einstellungen.ton) {
+    try {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 50;
+      g.gain.value = 0.0008;
+      o.connect(g).connect(audio.destination);
+      o.start();
+      wachTon = o;
+    } catch { wachTon = null; }
+  } else if (!an && wachTon) {
+    try { wachTon.stop(); } catch { /* schon gestoppt */ }
+    wachTon = null;
+  }
+}
+
+// Vorausgeplante Pausen-Töne. Wird neu geplant, wenn sich das Pausenende ändert (±15 Sek.)
+// oder der Audio-Takt hängen geblieben ist (z. B. nach gesperrtem Bildschirm).
+let tonPlan = null;
+function tonPlanVerwerfen() {
+  if (!tonPlan) return;
+  // Nur noch nicht begonnene Töne abbrechen – ein laufender Schlusston klingt aus
+  for (const { quelle, start } of tonPlan.quellen) if (audio && start > audio.currentTime) { try { quelle.stop(0); } catch { /* schon gestoppt */ } }
+  tonPlan = null;
+}
+// Gibt true zurück, wenn die Töne der laufenden Pause im Audio-Takt geplant sind
+function pausenToeneAktuell() {
+  const a = state.aktiv;
+  if (!a?.pauseEnde || !state.einstellungen.ton || !audioLaeuft()) { tonPlanVerwerfen(); return false; }
+  if (tonPlan && tonPlan.pauseEnde === a.pauseEnde
+    && Math.abs(audio.currentTime - (tonPlan.audioZeit + (Date.now() - tonPlan.jetzt) / 1000)) < 0.25) return true;
+  tonPlanVerwerfen();
+  const rest = (a.pauseEnde - Date.now()) / 1000;
+  const plan = [];
+  if (state.einstellungen.vorwarnung !== false && a.pauseDauer > VORWARNUNG_SEK + 5 && rest > VORWARNUNG_SEK + 0.3) plan.push(["vorwarnung", rest - VORWARNUNG_SEK]);
+  for (const s of [3, 2, 1]) if (rest > s + 0.1) plan.push(["tick", rest - s]);
+  plan.push(["ende", Math.max(0.05, rest)]);
+  tonPlan = { pauseEnde: a.pauseEnde, audioZeit: audio.currentTime, jetzt: Date.now(), quellen: plan.flatMap(([art, inSek]) => signal(art, inSek)) };
+  return true;
+}
+
+// Alle Pausen-Töne nacheinander zum Ausprobieren: Vorwarnung, 3-2-1, Los (mit Wach-Signal wie in der Pause)
 function tonFolge() {
-  signal("vorwarnung");
-  [1, 2, 3].forEach((n) => setTimeout(() => signal("tick"), 1000 + n * 1000));
-  setTimeout(() => signal("ende"), 5000);
+  ui.tonTestBis = Date.now() + 6500;
+  audioBereit();
+  const spielen = () => {
+    wachTonSetzen(true);
+    signal("vorwarnung", 0.4);
+    [2, 3, 4].forEach((s) => signal("tick", s));
+    signal("ende", 5);
+  };
+  if (audioLaeuft()) spielen();
+  else audio?.resume().then(spielen).catch(() => toast("Ton nicht möglich – einmal auf den Bildschirm tippen und nochmal versuchen"));
 }
 
 let wakeLock = null, wakeLockWartet = false, wakeLockGeht = "wakeLock" in navigator;
@@ -721,21 +870,24 @@ function tick() {
   if (dauer && a) dauer.textContent = fmtDauer(jetzt - a.start);
 
   const leiste = $("#pausenleiste");
+  // Sind die Töne im Audio-Takt vorausgeplant, hier nur noch vibrieren – sonst den Ton direkt spielen
+  const geplant = pausenToeneAktuell();
+  const melden = (art) => (geplant ? vibrieren(VIBRATION[art]) : signal(art));
   if (a?.pauseEnde) {
     const rest = a.pauseEnde - jetzt;
     if (rest <= 0) {
       a.pauseEnde = null;
       speichern();
-      signal("ende");
+      melden("ende");
       ui.pauseFertigBis = jetzt + 4000;
     } else {
       const s = Math.ceil(rest / 1000);
       const bald = rest <= VORWARNUNG_SEK * 1000;
       if (bald && rest > 4000 && a.pauseDauer > VORWARNUNG_SEK + 5 && state.einstellungen.vorwarnung !== false && vorgewarntFuer !== a.pauseEnde) {
         vorgewarntFuer = a.pauseEnde;
-        signal("vorwarnung");
+        melden("vorwarnung");
       }
-      if (s <= 3 && letzterPausenPiep !== s) { letzterPausenPiep = s; signal("tick"); }
+      if (s <= 3 && letzterPausenPiep !== s) { letzterPausenPiep = s; melden("tick"); }
       if (s > 3) letzterPausenPiep = null;
       leiste.classList.remove("fertig");
       leiste.classList.toggle("bald", bald);
@@ -759,6 +911,7 @@ function tick() {
 
   mobTick(jetzt);
   wachHaltenPruefen();
+  wachTonSetzen(!!a?.pauseEnde || (!!ui.mob && !ui.mob.pausiert) || (ui.tonTestBis || 0) > jetzt);
 }
 
 // ================= Mobility =================
@@ -1159,6 +1312,8 @@ function renderSessionUebung(u, i, aufwaermen = false) {
   if (aufwaermen) hinweise.push(aufwaermText(u));
   if (kg && zielKg == null) hinweise.push(`Wähle ein Gewicht, bei dem du am Satzende noch ${RESERVE[ex.art]} Wiederholungen schaffen würdest.`);
   const reserve = ex.einheit === "sek" ? "Halten, bis es deutlich anstrengend wird – nicht bis zum Zittern" : `Jeder Satz: ${RESERVE[ex.art]} Wdh. Reserve lassen`;
+  const pause = pauseErklaerung(u.id);
+  if (pause.hinweis) hinweise.push(pause.hinweis);
   const fertig = u.saetze.every((s) => s.fertig);
   const angefangen = u.saetze.some((s) => s.fertig);
   const spalte = ex.einheit === "sek" ? "Sek." : "Wdh.";
@@ -1170,6 +1325,7 @@ function renderSessionUebung(u, i, aufwaermen = false) {
           <span class="ue-meta">${esc(meta)}</span>
           <span class="ue-meta">${esc(letzte)}</span>
           <span class="ue-meta reserve">${esc(reserve)}</span>
+          <span class="ue-meta">⏱ ${esc(pause.text)}</span>
         </div>
       </div>
       ${hinweise.map((h) => `<p class="tipp">${esc(h)}</p>`).join("")}
@@ -1318,6 +1474,7 @@ function muskelUebersicht(id) {
       ${koerperSvg(MUSKELN[id])}
       ${zeile("Hauptsächlich", haupt, "haupt")}
       ${zeile("Arbeitet mit", mit, "mit")}
+      ${anleitung(id)?.spueren ? `<p class="spueren"><strong>Spüren solltest du es:</strong> ${esc(anleitung(id).spueren)}</p>` : ""}
       ${ex.muskeln ? `<p class="hinweis">Im Detail: ${esc(ex.muskeln)}</p>` : ""}
       ${imPlan}
     </div>`;
@@ -1328,6 +1485,7 @@ function infoZeigen(id) {
   const geraete = (ex.geraete || []).map(geraetName).join(", ");
   const meta = UEBUNGEN[id] ? `Geräte: ${geraete || "keine"}` : ex.muskeln || "";
   const aus = istAusgeschlossen(id, state.profil);
+  const anl = anleitung(id);
   // Gewichtssprung: Kurzhanteln nach der Hantel-Liste, sonst je Übung einstellbar (kleinste Stufe am Gerät)
   const steigerung = !UEBUNGEN[id] || ex.einheit !== "kg" ? ""
     : mitHantelListe(id)
@@ -1353,9 +1511,20 @@ function infoZeigen(id) {
     ${aus ? '<div class="tipp">Diese Übung schlägt der Plan nicht vor.</div>' : ""}
     ${immer ? '<p class="hinweis"><span class="badge">In jedem Training</span></p>' : ""}
     ${bildWechsel(id)}
+    ${UEBUNGEN[id] ? bildFolge(id) : ""}
+    ${ex.bildHinweis ? `<p class="hinweis">${esc(ex.bildHinweis)}</p>` : ""}
     ${meta ? `<p class="hinweis">${esc(meta)}</p>` : ""}
     ${muskelUebersicht(id)}
+    ${anl?.einstellen ? `<h3 class="kat-titel">Einstellen</h3><p class="absatz">${esc(anl.einstellen)}</p>` : ""}
+    ${UEBUNGEN[id] ? `<h3 class="kat-titel">So geht's</h3>` : ""}
     <ol class="schritte">${ex.tipps.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+    ${anl?.fehler?.length ? `<h3 class="kat-titel">Typische Fehler</h3><ul class="liste fehler">${anl.fehler.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
+    ${UEBUNGEN[id] ? `<h3 class="kat-titel">Atmung &amp; Tempo</h3>
+      <p class="absatz">${esc(ANLEITUNG_ALLGEMEIN_SICHER.atmung[ex.einheit])}</p>
+      <p class="absatz">${esc(ANLEITUNG_ALLGEMEIN_SICHER.tempo[ex.einheit])}</p>
+      <h3 class="kat-titel">Gewicht &amp; Reserve</h3>
+      <p class="absatz">Ziel: ${esc(zielText(id, saetzeStandard(id)))}${ex.einheit === "sek" ? "" : ` · ${RESERVE[ex.art]} Wdh. Reserve lassen`}.</p>
+      ${ex.einheit === "kg" ? `<p class="absatz">${esc(ANLEITUNG_ALLGEMEIN_SICHER.gewicht)}</p>` : ""}` : ""}
     ${steigerung}
     <div class="video-links">
       <span class="label">Video-Anleitung</span>
@@ -1825,6 +1994,17 @@ function renderMobPlayer() {
 
 // ================= Ansicht: Einstellungen =================
 
+function renderPausenDaten() {
+  const e = state.einstellungen, ziel = state.profil?.ziel || "muskel", b = PAUSEN_BEREICH[ziel];
+  const bereiche = `Empfohlen für ${ZIELE[ziel].name}: große Übungen ${minSek(b.verbund[0])}–${minSek(b.verbund[1])}, kleine ${minSek(b.isolation[0])}–${minSek(b.isolation[1])}.`;
+  if (e.pauseAdaptiv === false) return `<p class="hinweis">Der Timer nutzt immer die Werte oben. ${bereiche}</p>`;
+  const ids = [...new Set((state.plan?.einheiten || []).flatMap((x) => x.uebungen.map((u) => u.id)))];
+  const zeilen = ids.map((id) => [id, pausePlan(id)]).filter(([, p]) => p.quelle === "uebung")
+    .map(([id, p]) => `<tr><td>${esc(uebung(id).name)}</td><td class="zahl">${minSek(p.ueblich)}</td><td class="zahl">${minSek(p.sek)}</td></tr>`).join("");
+  return `<p class="hinweis">Die App misst, wie lange du zwischen zwei Sätzen wirklich pausierst, und stellt den Timer je Übung darauf ein. Fallen deine Wiederholungen von Satz zu Satz stark ab, wird die Pause etwas länger, bleiben sie stabil, etwas kürzer – immer im empfohlenen Bereich. Bis genug Daten da sind (etwa 2 Trainings), gelten die Werte oben. ${bereiche}</p>
+    ${zeilen ? `<table class="tabelle"><thead><tr><th>Übung</th><th class="zahl">Deine Pause</th><th class="zahl">Timer</th></tr></thead><tbody>${zeilen}</tbody></table>` : ""}`;
+}
+
 function renderMehr() {
   const p = state.profil, e = state.einstellungen;
   const profil = p ? `<p class="hinweis">${ZIELE[p.ziel].name} · ${ERFAHRUNG[p.erfahrung].name} · ${p.tage.map((t) => TAGE[t]).join(", ")} · ${p.dauer} Min.<br>
@@ -1853,6 +2033,8 @@ function renderMehr() {
         <span>Verbundübungen (Sek.)</span><input type="number" inputmode="numeric" min="15" step="15" value="${e.pause.verbund}" data-change="pause" data-art="verbund">
         <span>Isolationsübungen (Sek.)</span><input type="number" inputmode="numeric" min="15" step="15" value="${e.pause.isolation}" data-change="pause" data-art="isolation">
       </div>
+      <label class="schalter"><input type="checkbox" data-change="pauseAdaptiv" ${e.pauseAdaptiv !== false ? "checked" : ""}> Pausen an meine Daten anpassen</label>
+      ${renderPausenDaten()}
       <label class="schalter"><input type="checkbox" data-change="vorwarnung" ${e.vorwarnung !== false ? "checked" : ""}> Signal ${VORWARNUNG_SEK} Sek. vor Pausenende</label>
       <p class="hinweis">Die letzten 3 Sekunden zählt ein Ton runter (3-2-1), dann kommt ein hoher Ton zum Weitermachen. „Ton testen“ unten spielt alles einmal ab.</p>
     </section>
@@ -1867,6 +2049,8 @@ function renderMehr() {
     <section class="karte">
       <h2>Ton & Mobility</h2>
       <label class="schalter"><input type="checkbox" data-change="ton" ${e.ton ? "checked" : ""}> Ton bei Pausenende und Übungswechsel</label>
+      <label class="schalter"><input type="checkbox" data-change="stumm" ${e.stumm ? "checked" : ""}> Töne auch bei Stumm-Schalter</label>
+      <p class="hinweis">Nur einschalten, wenn du im Stumm-Modus nichts hörst. Kann Musik aus anderen Apps unterbrechen.</p>
       <div class="zahlen-raster">
         <span>Vorbereitung zwischen Mobility-Übungen (Sek.)</span><input type="number" inputmode="numeric" min="0" max="30" value="${e.wechsel}" data-change="wechsel">
       </div>
@@ -1978,7 +2162,7 @@ const AKTIONEN = {
   // Laufendes Training
   "satz-fertig": (d) => {
     const u = aktivUebung(d), s = u.saetze[+d.s], ex = uebung(u.id);
-    if (s.fertig) { s.fertig = false; speichernRender(); return; }
+    if (s.fertig) { s.fertig = false; delete s.t; speichernRender(); return; }
     if (ex.einheit === "kg" && s.kg == null) {
       toast("Erst das Gewicht eintragen");
       $(`input[data-feld="kg"][data-u="${d.u}"][data-s="${d.s}"]`)?.focus();
@@ -1986,6 +2170,7 @@ const AKTIONEN = {
     }
     if (s.wdh == null) s.wdh = zielWdh(u, +d.s);
     s.fertig = true;
+    s.t = Date.now();
     for (const t of u.saetze.slice(+d.s + 1)) if (!t.fertig && t.kg == null) t.kg = s.kg;
     const allesFertig = state.aktiv.uebungen.every((x) => x.saetze.every((y) => y.fertig));
     if (!allesFertig) pauseStarten(pauseFuer(u.id));
@@ -2113,6 +2298,8 @@ const AENDERUNGEN = {
   },
   ton: (el) => { state.einstellungen.ton = el.checked; speichern(); },
   vorwarnung: (el) => { state.einstellungen.vorwarnung = el.checked; speichern(); },
+  pauseAdaptiv: (el) => { state.einstellungen.pauseAdaptiv = el.checked; speichernRender(); },
+  stumm: (el) => { state.einstellungen.stumm = el.checked; speichern(); audioSessionSetzen(); },
   // "2 4 6 12,5" -> [2, 4, 6, 12.5]; Komma mit Leerzeichen trennt ebenfalls
   hanteln: (el) => {
     const liste = [...new Set(el.value.split(/[\s;]+|,\s+/).map(parseZahl).filter((x) => x > 0))].sort((a, b) => a - b);
@@ -2243,7 +2430,9 @@ document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && !$("#modal").hidden) closeModal();
 });
 // Nach dem Zurückkommen (Handy war gesperrt) Zeiten sofort aktualisieren
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { audioBereit(); tick(); } });
+// iOS startet Ton nur nach einer Berührung – schon beim Antippen, nicht erst beim Loslassen
+for (const typ of ["pointerdown", "touchend"]) document.addEventListener(typ, audioBereit, { passive: true });
 
 // ================= Start =================
 
