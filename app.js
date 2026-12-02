@@ -136,8 +136,7 @@ const aufStufe = (id, kg) => (mitHantelListe(id)
 const MUSTER_GRUPPE = {};
 for (const [g, info] of Object.entries(GRUPPEN)) for (const m of info.muster) MUSTER_GRUPPE[m] ??= g;
 
-function einheitBauen(vorlage, p) {
-  const anzahl = DAUER[p.dauer] || 5;
+function einheitBauen(vorlage, p, anzahl = DAUER[p.dauer] || 5) {
   // Übungen, die in jedes Training sollen (z. B. Bauchmaschine): kommen ans Ende, ihr Bewegungsmuster
   // entfällt dafür in der Vorlage (kein zweites Bauchtraining)
   const pflicht = (p.immer || []).filter((id) => UEBUNGEN[id] && verfuegbar(id, p));
@@ -558,17 +557,77 @@ function neueSessionUebung(id, anzahl) {
 }
 
 function trainingStarten(index) {
+  sessionStarten(state.plan.einheiten[index]);
+}
+function sessionStarten(e) {
   if (state.aktiv) { toast("Es läuft schon ein Training"); ui.tab = "training"; closeModal(); render(); return; }
-  const e = state.plan.einheiten[index];
   state.aktiv = {
     einheit: e.id, name: e.name, start: Date.now(), pauseEnde: null, pauseDauer: 0,
     uebungen: e.uebungen.map((x) => neueSessionUebung(x.id, x.saetze)),
-    cardio: cardioPlan(),
+    cardio: e.ohneCardio ? [] : cardioPlan(),
   };
   ui.tab = "training";
   closeModal();
   speichernRender();
   window.scrollTo(0, 0);
+}
+
+// ================= Kurzes Training =================
+// Einmalige Einheit für wenig Zeit: Fokus und Dauer wählen. Zuerst kommen die Muskelgruppen, die diese Woche
+// am wenigsten Sätze bekommen haben; die Zeit wird so weit gefüllt, wie sie reicht. Der Plan bleibt unverändert
+// und die nächste Einheit verschiebt sich nicht.
+const KURZ_FOKUS = {
+  oben: { name: "Oberkörper", vorlagen: ["ok_a", "ok_b"], fokus: OBEN },
+  unten: { name: "Unterkörper", vorlagen: ["uk_a", "uk_b"], fokus: UNTEN },
+  ganz: { name: "Ganzkörper", vorlagen: ["gk_a", "gk_b", "gk_c"], fokus: null },
+};
+const KURZ_DAUER = [20, 30, 45];
+// Sätze je Muskelgruppe seit Montag (Mitarbeit halb)
+function wocheSaetze() {
+  const m = montag(heute()), v = Object.fromEntries(Object.keys(GRUPPEN).map((g) => [g, 0]));
+  for (const t of state.verlauf) {
+    if (t.typ !== "kraft" || t.datum < m) continue;
+    for (const u of t.uebungen) for (const [g, f] of Object.entries(MUSKELN[u.id] || {})) v[g] += u.saetze.length * f;
+  }
+  return v;
+}
+function kurzEinheit(fokusKey, minuten) {
+  const p = state.profil, f = KURZ_FOKUS[fokusKey], woche = wocheSaetze();
+  // Hauptgruppe eines Musters; Schulterdrücken z. B. gehört zu keiner Gruppe direkt -> Gruppe der ersten passenden Übung
+  const gruppe = (m) => MUSTER_GRUPPE[m] || Object.entries(MUSKELN[kandidaten(m, p)[0]] || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+  // Fehlbetrag gemessen am Wochenziel: 1 = diese Woche noch nichts, 0 = Ziel erreicht
+  const fehlt = (g) => { if (!g) return 0; const z = wunschWert(g, p); return Math.max(0, (z - woche[g]) / z); };
+  const gesehen = new Set();
+  const eintraege = f.vorlagen.flatMap((v) => EINHEIT_VORLAGEN[v].muster)
+    .filter((e) => { const m = e.split(":")[0]; if (gesehen.has(m)) return false; gesehen.add(m); return true; });
+  const muster = eintraege.map((e, i) => ({ e, i, d: fehlt(gruppe(e.split(":")[0])) }))
+    .sort((a, b) => b.d - a.d || a.i - b.i).map((x) => x.e);
+  // Bis 30 Min. kein Cardio-Aufwärmen – die Aufwärmsätze an der ersten großen Übung reichen, sonst bleibt kaum Zeit
+  const ohneCardio = minuten <= 30 || p.cardio === "nein";
+  const budget = (minuten - (ohneCardio ? 0 : CARDIO_MINUTEN.aufwaermen)) * 60;
+  let uebungen = [];
+  for (let n = 7; n >= 2; n--) {
+    uebungen = einheitBauen({ muster, fokus: f.fokus }, p, n);
+    if (einheitSekunden({ uebungen }) <= budget) break;
+  }
+  // Große Übungen zuerst, dann kleine, feste Übungen (Bauch) zum Schluss
+  const fest = new Set(p.immer || []);
+  const rang = (x) => (fest.has(x.id) ? 2 : uebung(x.id).art === "verbund" ? 0 : 1);
+  uebungen = uebungen.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x) || a.i - b.i).map(({ x }) => x);
+  return { id: "kurz", name: `Kurz: ${f.name} (${minuten} Min.)`, uebungen, ohneCardio };
+}
+function kurzZeigen() {
+  const k = (ui.kurz ||= { fokus: "oben", dauer: 30 });
+  const e = (ui.kurzEinheit = kurzEinheit(k.fokus, k.dauer));
+  openModal(`${sheetKopf("Kurzes Training")}
+    <p class="hinweis">Eine einmalige Einheit für wenig Zeit. Zuerst kommt, was diese Woche am meisten fehlt. Dein Plan bleibt, wie er ist.</p>
+    <p class="frage">Fokus</p>
+    <div class="chips">${Object.entries(KURZ_FOKUS).map(([key, x]) => `<button class="chip ${k.fokus === key ? "an" : ""}" data-action="kurz-fokus" data-v="${key}">${x.name}</button>`).join("")}</div>
+    <p class="frage">Zeit</p>
+    <div class="chips">${KURZ_DAUER.map((m) => `<button class="chip ${k.dauer === m ? "an" : ""}" data-action="kurz-dauer" data-v="${m}">${m} Min.</button>`).join("")}</div>
+    <div class="ue-liste">${e.uebungen.map((x) => ueZeile(x.id, [zielText(x.id, x.saetze), esc(muskelKurz(x.id))])).join("")}</div>
+    <p class="slot-meta">${e.uebungen.length} Übungen · ca. ${Math.max(5, Math.round((einheitSekunden(e) + (e.ohneCardio ? 0 : CARDIO_MINUTEN.aufwaermen * 60)) / 300) * 5)} Min.${e.ohneCardio ? " · Aufwärmen über leichte Sätze an der ersten Übung" : " inkl. Aufwärmen"}</p>
+    <div class="aktionen"><button class="btn primaer gross" data-action="kurz-start">Kurzes Training starten</button></div>`);
 }
 
 // ================= Cardio =================
@@ -1173,6 +1232,7 @@ function renderTraining() {
       <h2>Als Nächstes: ${esc(e.name)}</h2>
       <p class="slot-meta">${e.uebungen.length} Übungen · ca. ${dauerSchaetzen(e)} Min. inkl. Aufwärmen</p>
       <button class="btn primaer gross" data-action="start" data-index="${n}">Training starten</button>
+      <button class="btn gross" data-action="kurz">Wenig Zeit? Kurzes Training</button>
       <button class="link-btn zentriert" data-action="cardio-eintragen">Nur Cardio eintragen</button>
     </section>
     ${renderWoche()}
@@ -2101,6 +2161,10 @@ const AKTIONEN = {
     form.querySelectorAll('input[name="geraete"]').forEach((c) => { c.checked = liste.includes(c.value); });
   },
   start: (d) => trainingStarten(+d.index),
+  kurz: () => kurzZeigen(),
+  "kurz-fokus": (d) => { ui.kurz.fokus = d.v; kurzZeigen(); },
+  "kurz-dauer": (d) => { ui.kurz.dauer = +d.v; kurzZeigen(); },
+  "kurz-start": () => sessionStarten(ui.kurzEinheit),
   ausgleichen: () => {
     const n = ausgleichen(state.plan, state.profil);
     speichernRender();

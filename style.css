@@ -662,3 +662,6 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--akzent); f
 }
 
 [hidden] { display: none !important; }
+
+/* Trainingsseite: Abstand zwischen "Training starten" und "Kurzes Training" */
+.heute-karte .btn.gross + .btn.gross { margin-top: 8px; }
